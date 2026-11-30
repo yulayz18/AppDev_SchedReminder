@@ -1,0 +1,38 @@
+package com.uep.classhub.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** App-wide settings that survive restarts. */
+class SettingsPreferences(context: Context) {
+
+    private val prefs = context.applicationContext
+        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _themeMode = MutableStateFlow(prefs.getInt(KEY_THEME, THEME_SYSTEM))
+    val themeMode: StateFlow<Int> = _themeMode
+
+    private val _customSoundPath = MutableStateFlow(prefs.getString(KEY_SOUND, "").orEmpty())
+    val customSoundPath: StateFlow<String> = _customSoundPath
+
+    fun setThemeMode(mode: Int) {
+        prefs.edit().putInt(KEY_THEME, mode).apply()
+        _themeMode.value = mode
+    }
+
+    fun setCustomSoundPath(path: String) {
+        prefs.edit().putString(KEY_SOUND, path).apply()
+        _customSoundPath.value = path
+    }
+
+    companion object {
+        const val THEME_SYSTEM = 0
+        const val THEME_LIGHT = 1
+        const val THEME_DARK = 2
+
+        private const val PREFS_NAME = "classhub_settings"
+        private const val KEY_THEME = "theme_mode"
+        private const val KEY_SOUND = "custom_sound_path"
+    }
+}

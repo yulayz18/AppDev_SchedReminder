@@ -1,0 +1,18 @@
+# Local machine configuration
+/local.properties
+
+# Gradle / Kotlin caches
+/.gradle/
+/.kotlin/
+
+# IDE files
+/.idea/
+*.iml
+
+# Build outputs
+/build/
+/app/build/
+
+# OS files
+.DS_Store
+Thumbs.db
