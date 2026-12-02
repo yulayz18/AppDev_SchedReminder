@@ -66,12 +66,7 @@ fun ProgressScreen(navController: NavHostController) {
         topBar = {
             BackTopAppBar(
                 title = "Progress",
-                onBack = { navController.backOrHome() },
-                actions = {
-                    TextButton(onClick = { navController.navigate("timer") }) {
-                        Text("Study timer")
-                    }
-                }
+                onBack = { navController.backOrHome() }
             )
         },
         bottomBar = { ClassHubBottomBar(navController) }

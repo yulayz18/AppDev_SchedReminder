@@ -16,11 +16,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -92,7 +94,15 @@ fun HomeScreen(navController: NavHostController) {
         topBar = {
             BackTopAppBar(
                 title = "Good morning, $displayName 👋",
-                onBack = { context.findActivity()?.finish() }
+                onBack = { context.findActivity()?.finish() },
+                actions = {
+                    IconButton(onClick = { navController.navigate(Screen.Notifications.route) }) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = "Notifications"
+                        )
+                    }
+                }
             )
         },
         bottomBar = { ClassHubBottomBar(navController) }

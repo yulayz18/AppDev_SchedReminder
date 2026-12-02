@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -144,31 +143,6 @@ fun ProfileScreen(navController: NavHostController) {
                                 label = { Text(label) }
                             )
                         }
-                    }
-                }
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Tools & preferences", style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = { navController.navigate(Screen.Calendar.route) }) {
-                        Text("Academic calendar")
-                    }
-                    TextButton(onClick = { navController.navigate(Screen.Timer.route) }) {
-                        Text("Study timer")
-                    }
-                    TextButton(onClick = { navController.navigate(Screen.Notifications.route) }) {
-                        Text("Notification preferences")
-                    }
-                    TextButton(onClick = { navController.navigate(Screen.Tasks.route) }) {
-                        Text("Tasks & notes")
-                    }
-                    TextButton(onClick = { navController.navigate(Screen.Progress.route) }) {
-                        Text("Attendance & grades")
                     }
                 }
             }

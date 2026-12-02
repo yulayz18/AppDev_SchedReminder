@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -40,6 +41,7 @@ import com.uep.classhub.data.EventEntity
 import com.uep.classhub.data.NoteEntity
 import com.uep.classhub.data.TaskEntity
 import com.uep.classhub.navigation.ClassHubBottomBar
+import com.uep.classhub.navigation.Screen
 import com.uep.classhub.ui.common.BackTopAppBar
 import com.uep.classhub.ui.common.EmptyState
 import com.uep.classhub.ui.common.SectionCard
@@ -74,8 +76,11 @@ fun TasksScreen(navController: NavHostController) {
                 title = "Tasks",
                 onBack = { navController.backOrHome() },
                 actions = {
-                    TextButton(onClick = { navController.navigate("calendar") }) {
-                        Text("Calendar")
+                    IconButton(onClick = { navController.navigate(Screen.Calendar.route) }) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = "Calendar"
+                        )
                     }
                 }
             )
