@@ -39,9 +39,10 @@ import com.uep.classhub.AppContainer
 import com.uep.classhub.data.SettingsPreferences
 import com.uep.classhub.navigation.ClassHubBottomBar
 import com.uep.classhub.navigation.Screen
-import com.uep.classhub.ui.common.BackTopAppBar
-import com.uep.classhub.ui.common.backOrHome
+import com.uep.classhub.ui.common.ScreenTopAppBar
+import com.uep.classhub.ui.common.NotificationSwitch
 import com.uep.classhub.viewmodel.AuthViewModel
+import com.uep.classhub.viewmodel.ClassViewModel
 import com.uep.classhub.viewmodel.DataViewModel
 
 @Composable
@@ -54,13 +55,12 @@ fun ProfileScreen(navController: NavHostController) {
     val dataVm: DataViewModel = viewModel(factory = DataViewModel.Factory)
     val pendingChanges by dataVm.pendingCount.collectAsState()
     val dataStatus by dataVm.status.collectAsState()
+    val classVm: ClassViewModel = viewModel(factory = ClassViewModel.Factory)
+    val classes by classVm.allClasses.collectAsState()
 
     Scaffold(
         topBar = {
-            BackTopAppBar(
-                title = "Profile",
-                onBack = { navController.backOrHome() }
-            )
+            ScreenTopAppBar(title = "Profile")
         },
         bottomBar = { ClassHubBottomBar(navController) }
     ) { pad ->
@@ -144,6 +144,17 @@ fun ProfileScreen(navController: NavHostController) {
                             )
                         }
                     }
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Notifications", style = MaterialTheme.typography.titleMedium)
+                    NotificationSwitch(classes = classes)
                 }
             }
 

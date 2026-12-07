@@ -10,6 +10,7 @@ class ClassHubApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        AppContainer.seedAccountKey(this)
         createNotificationChannel()
     }
 

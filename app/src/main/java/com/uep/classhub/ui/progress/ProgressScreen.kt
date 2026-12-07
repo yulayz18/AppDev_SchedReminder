@@ -37,10 +37,9 @@ import androidx.navigation.NavHostController
 import com.uep.classhub.data.AttendanceEntity
 import com.uep.classhub.data.GradeEntity
 import com.uep.classhub.navigation.ClassHubBottomBar
-import com.uep.classhub.ui.common.BackTopAppBar
+import com.uep.classhub.ui.common.ScreenTopAppBar
 import com.uep.classhub.ui.common.SectionCard
 import com.uep.classhub.ui.common.StatTile
-import com.uep.classhub.ui.common.backOrHome
 import com.uep.classhub.viewmodel.ClassViewModel
 import com.uep.classhub.viewmodel.StudentViewModel
 import java.time.LocalDate
@@ -64,10 +63,7 @@ fun ProgressScreen(navController: NavHostController) {
 
     Scaffold(
         topBar = {
-            BackTopAppBar(
-                title = "Progress",
-                onBack = { navController.backOrHome() }
-            )
+            ScreenTopAppBar(title = "Progress")
         },
         bottomBar = { ClassHubBottomBar(navController) }
     ) { pad ->

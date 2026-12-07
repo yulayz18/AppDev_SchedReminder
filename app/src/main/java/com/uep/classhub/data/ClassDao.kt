@@ -23,6 +23,13 @@ interface ClassDao {
     @Query("SELECT * FROM classes WHERE id = :id")
     suspend fun getById(id: Long): ClassEntity?
 
+    /** Keeps every class of the same subject on one shared color. */
+    @Query(
+        "UPDATE classes SET color = :color " +
+            "WHERE id != :id AND LOWER(TRIM(subject)) = LOWER(TRIM(:subject))"
+    )
+    suspend fun updateSubjectColor(subject: String, id: Long, color: Int)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: ClassEntity): Long
 

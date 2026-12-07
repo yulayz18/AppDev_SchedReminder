@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -41,6 +42,7 @@ import androidx.navigation.NavHostController
 import com.uep.classhub.navigation.Screen
 import com.uep.classhub.ui.common.BackTopAppBar
 import com.uep.classhub.ui.common.ProfessorAvatar
+import com.uep.classhub.ui.common.SubjectColors
 import com.uep.classhub.ui.common.backOrHome
 import com.uep.classhub.viewmodel.ClassViewModel
 
@@ -50,6 +52,7 @@ fun ClassDetailsScreen(navController: NavHostController, id: Long) {
     val ctx = LocalContext.current
     val classes by vm.allClasses.collectAsState()
     val item = classes.firstOrNull { it.id == id } ?: return
+    val classColor = SubjectColors.colorForClass(item)
 
     Scaffold(
         topBar = {
@@ -73,8 +76,8 @@ fun ClassDetailsScreen(navController: NavHostController, id: Long) {
                     .background(
                         Brush.linearGradient(
                             listOf(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.secondary
+                                lerp(classColor, Color.Black, 0.35f),
+                                MaterialTheme.colorScheme.primary
                             )
                         ),
                         MaterialTheme.shapes.extraLarge

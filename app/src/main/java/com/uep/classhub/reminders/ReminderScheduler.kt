@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.uep.classhub.data.ClassEntity
+import com.uep.classhub.data.SettingsPreferences
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -15,6 +16,8 @@ object ReminderScheduler {
 
     fun schedule(context: Context, item: ClassEntity) {
         if (item.reminderMinutes <= 0) return
+        // Master switch: turning reminders off pauses every class alarm.
+        if (!SettingsPreferences(context.applicationContext).notificationsEnabled.value) return
 
         val trigger = nextOccurrence(item) ?: return
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -37,12 +40,13 @@ object ReminderScheduler {
     }
 
     private fun nextOccurrence(item: ClassEntity): Long? {
+        val start = runCatching { LocalTime.parse(item.startTime) }.getOrNull() ?: return null
         val now = LocalDateTime.now()
         // Find the next date whose dayOfWeek matches (1 = Monday ... 7 = Sunday).
         for (offset in 0..7) {
             val date = LocalDate.now().plusDays(offset.toLong())
             if (date.dayOfWeek.value == item.dayOfWeek) {
-                val trigger = date.atTime(LocalTime.parse(item.startTime))
+                val trigger = date.atTime(start)
                     .minusMinutes(item.reminderMinutes.toLong())
                 if (trigger.isAfter(now)) {
                     return trigger.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -50,6 +54,15 @@ object ReminderScheduler {
             }
         }
         return null
+    }
+
+    /** Re-applies the master switch to every class (used when the setting is toggled). */
+    fun rescheduleAll(context: Context, classes: List<ClassEntity>) {
+        val enabled = SettingsPreferences(context.applicationContext).notificationsEnabled.value
+        classes.forEach { item ->
+            cancel(context, item.id)
+            if (enabled) schedule(context, item)
+        }
     }
 
     fun cancel(context: Context, id: Long) {

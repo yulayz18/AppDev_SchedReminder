@@ -1,6 +1,5 @@
 package com.uep.classhub.data
 
-import android.content.Context
 import kotlinx.coroutines.flow.Flow
 import java.io.File
 
@@ -12,10 +11,11 @@ interface SyncDestination {
     suspend fun push(payload: String): Result<Unit>
 }
 
-class LocalFileSyncDestination(context: Context) : SyncDestination {
-    private val file = File(context.applicationContext.filesDir, "classhub-sync-outbox.json")
+class LocalFileSyncDestination(private val dir: File) : SyncDestination {
+    private val file get() = File(dir, "classhub-sync-outbox.json")
 
     override suspend fun push(payload: String): Result<Unit> = runCatching {
+        dir.mkdirs()
         file.writeText(payload)
     }
 }

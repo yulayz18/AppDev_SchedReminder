@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,12 +36,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.uep.classhub.AppContainer
 import com.uep.classhub.data.SoundStore
 import com.uep.classhub.navigation.ClassHubBottomBar
 import com.uep.classhub.ui.common.BackTopAppBar
+import com.uep.classhub.ui.common.NotificationSwitch
 import com.uep.classhub.ui.common.backOrHome
+import com.uep.classhub.viewmodel.ClassViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,8 +55,25 @@ fun NotificationsScreen(navController: NavHostController) {
     val ctx = LocalContext.current
     val settings = remember { AppContainer.get(ctx.applicationContext).settingsPreferences }
     val soundPath by settings.customSoundPath.collectAsState()
+    val classVm: ClassViewModel = viewModel(factory = ClassViewModel.Factory)
+    val classes by classVm.allClasses.collectAsState()
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
+    var previewPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var isPreviewing by remember { mutableStateOf(false) }
+
+    fun stopPreview() {
+        runCatching {
+            previewPlayer?.stop()
+            previewPlayer?.release()
+        }
+        previewPlayer = null
+        isPreviewing = false
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { stopPreview() }
+    }
 
     val pickSound = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -62,6 +83,7 @@ fun NotificationsScreen(navController: NavHostController) {
                 if (path == null) {
                     error = "Could not read that sound. Try another audio file."
                 } else {
+                    stopPreview()
                     val old = settings.customSoundPath.value
                     settings.setCustomSoundPath(path)
                     SoundStore.delete(old)
@@ -85,6 +107,19 @@ fun NotificationsScreen(navController: NavHostController) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text("Stay on top of your day", style = MaterialTheme.typography.headlineSmall)
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    NotificationSwitch(classes = classes)
+                }
+            }
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -126,6 +161,7 @@ fun NotificationsScreen(navController: NavHostController) {
                         if (soundPath.isNotBlank()) {
                             OutlinedButton(
                                 onClick = {
+                                    stopPreview()
                                     val old = soundPath
                                     settings.setCustomSoundPath("")
                                     SoundStore.delete(old)
@@ -139,15 +175,35 @@ fun NotificationsScreen(navController: NavHostController) {
                     if (soundPath.isNotBlank()) {
                         Button(
                             onClick = {
-                                runCatching {
-                                    val player = MediaPlayer.create(ctx, Uri.fromFile(File(soundPath)))
-                                    player?.setOnCompletionListener { it.release() }
-                                    player?.start()
+                                if (isPreviewing) {
+                                    stopPreview()
+                                } else {
+                                    runCatching {
+                                        stopPreview()
+                                        val player = MediaPlayer.create(ctx, Uri.fromFile(File(soundPath)))
+                                        if (player == null) {
+                                            error = "Could not play this sound."
+                                        } else {
+                                            previewPlayer = player
+                                            isPreviewing = true
+                                            player.setOnCompletionListener {
+                                                runCatching { it.release() }
+                                                if (previewPlayer === it) {
+                                                    previewPlayer = null
+                                                    isPreviewing = false
+                                                }
+                                            }
+                                            player.start()
+                                        }
+                                    }.onFailure {
+                                        error = "Could not play this sound."
+                                        stopPreview()
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
-                            Text("Preview sound")
+                            Text(if (isPreviewing) "Stop preview" else "Preview sound")
                         }
                     }
                 }

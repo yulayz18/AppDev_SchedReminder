@@ -8,6 +8,15 @@ import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
+/** Returns a stable, filesystem-safe key for per-user storage names. */
+fun accountStorageKey(email: String): String {
+    val normalized = email.trim().lowercase()
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest(normalized.toByteArray())
+        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    return "u_${digest.take(16)}"
+}
+
 /**
  * Local account store. Accounts stay on this device.
  *

@@ -23,7 +23,11 @@ class ReminderReceiver : BroadcastReceiver() {
         val room = intent.getStringExtra("room") ?: ""
         val start = intent.getStringExtra("start") ?: ""
 
-        val soundPath = SettingsPreferences(context).customSoundPath.value
+        val settings = SettingsPreferences(context)
+        // The master switch may have been turned off after this alarm was queued.
+        if (!settings.notificationsEnabled.value) return
+
+        val soundPath = settings.customSoundPath.value
             .takeIf { it.isNotBlank() && File(it).exists() }
         val soundUri = soundPath?.let { Uri.fromFile(File(it)) }
 

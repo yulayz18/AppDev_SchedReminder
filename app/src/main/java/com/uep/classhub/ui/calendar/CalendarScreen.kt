@@ -44,6 +44,7 @@ import com.uep.classhub.ui.common.SectionCard
 import com.uep.classhub.ui.common.backOrHome
 import com.uep.classhub.ui.tasks.EventDialog
 import com.uep.classhub.ui.tasks.countdownLabel
+import com.uep.classhub.viewmodel.ClassViewModel
 import com.uep.classhub.viewmodel.StudentViewModel
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -55,8 +56,10 @@ private val weekdayHeaders = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "S
 @Composable
 fun CalendarScreen(navController: NavHostController) {
     val vm: StudentViewModel = viewModel(factory = StudentViewModel.Factory)
+    val classVm: ClassViewModel = viewModel(factory = ClassViewModel.Factory)
     val events by vm.events.collectAsState()
     val tasks by vm.tasks.collectAsState()
+    val classes by classVm.allClasses.collectAsState()
 
     var weekView by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
@@ -214,6 +217,7 @@ fun CalendarScreen(navController: NavHostController) {
     if (showEventDialog) {
         EventDialog(
             initial = eventDialog,
+            classes = classes,
             onDismiss = { showEventDialog = false },
             onSave = { event -> vm.saveEvent(event); showEventDialog = false }
         )

@@ -7,6 +7,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.core.view.WindowCompat
 import androidx.navigation.compose.rememberNavController
@@ -35,8 +36,14 @@ class MainActivity : ComponentActivity() {
             }
 
             ClassHubTheme(darkTheme = darkTheme) {
-                val navController = rememberNavController()
-                ClassHubNavHost(navController = navController)
+                // Rebuild the entire navigation graph whenever the signed-in account
+                // changes. This clears every ViewModel and saved tab state, so a new
+                // account can never display data from the previous account.
+                val accountKey by AppContainer.accountKey.collectAsState()
+                key(accountKey ?: AppContainer.currentUserKey(this@MainActivity)) {
+                    val navController = rememberNavController()
+                    ClassHubNavHost(navController = navController)
+                }
             }
         }
     }

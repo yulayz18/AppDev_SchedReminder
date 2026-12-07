@@ -24,7 +24,10 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
         viewModelScope.launch {
             _isBusy.value = true
             val result = repository.signUp(name, email, password)
-            if (result.success) _currentUser.value = repository.currentUser()
+            if (result.success) {
+                AppContainer.invalidate(ClassHubApp.instance.applicationContext)
+                _currentUser.value = repository.currentUser()
+            }
             onResult(result)
             _isBusy.value = false
         }
@@ -34,7 +37,10 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
         viewModelScope.launch {
             _isBusy.value = true
             val result = repository.login(email, password)
-            if (result.success) _currentUser.value = repository.currentUser()
+            if (result.success) {
+                AppContainer.invalidate(ClassHubApp.instance.applicationContext)
+                _currentUser.value = repository.currentUser()
+            }
             onResult(result)
             _isBusy.value = false
         }
@@ -42,6 +48,7 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
 
     fun logout() {
         repository.logout()
+        AppContainer.invalidate(ClassHubApp.instance.applicationContext)
         _currentUser.value = null
     }
 

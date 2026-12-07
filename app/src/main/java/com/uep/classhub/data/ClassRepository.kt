@@ -16,6 +16,11 @@ class ClassRepository(private val dao: ClassDao) {
         return dao.commit(item, System.currentTimeMillis())
     }
 
+    suspend fun shareSubjectColor(subject: String, id: Long, color: Int) {
+        if (color == 0) return
+        dao.updateSubjectColor(subject, id, color)
+    }
+
     suspend fun delete(item: ClassEntity) {
         dao.remove(item, System.currentTimeMillis())
         PhotoStore.delete(item.professorPhotoPath)

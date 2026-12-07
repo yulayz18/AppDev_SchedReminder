@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         StudySessionEntity::class,
         ChangeLogEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class ClassDatabase : RoomDatabase() {
@@ -26,8 +26,12 @@ abstract class ClassDatabase : RoomDatabase() {
     abstract fun studentDao(): StudentDao
 
     companion object {
-        @Volatile
-        private var INSTANCE: ClassDatabase? = null
+        /**
+         * One open database per account. Keeping them separate (instead of swapping a
+         * single instance) means switching accounts never closes a database that a
+         * still-alive ViewModel is reading, and going back to an old account reuses it.
+         */
+        private val instances = java.util.concurrent.ConcurrentHashMap<String, ClassDatabase>()
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -157,20 +161,73 @@ abstract class ClassDatabase : RoomDatabase() {
             }
         }
 
-        fun get(context: Context): ClassDatabase =
-            INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE classes ADD COLUMN color INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
+        fun get(context: Context, userKey: String = "default"): ClassDatabase {
+            val dbName = if (userKey == "default") "classhub.db" else "classhub_$userKey.db"
+            migrateLegacyDatabaseIfNeeded(context.applicationContext, dbName)
+            synchronized(instances) {
+                instances[dbName]?.let { return it }
+                return Room.databaseBuilder(
                     context.applicationContext,
                     ClassDatabase::class.java,
-                    "classhub.db"
+                    dbName
                 )
                     .addMigrations(
                         MIGRATION_1_2,
                         MIGRATION_2_3,
                         MIGRATION_3_4,
-                        MIGRATION_4_5
+                        MIGRATION_4_5,
+                        MIGRATION_5_6
                     )
-                    .build().also { INSTANCE = it }
+                    .build()
+                    .also { instances[dbName] = it }
             }
+        }
+
+        /**
+         * If the old shared database exists and this user's database does not yet,
+         * copy it over once for the first real account (the existing logged-in user)
+         * so pre-migration data is preserved. New/other accounts get a fresh DB.
+         */
+        private fun migrateLegacyDatabaseIfNeeded(context: Context, dbName: String) {
+            if (dbName == "classhub.db" || dbName == "classhub_guest.db") return
+            val dbDir = context.getDatabasePath("classhub.db").parentFile ?: return
+            val prefs = context.getSharedPreferences("classhub_migration", Context.MODE_PRIVATE)
+
+            // The legacy shared database is handed out at most once, to the account that
+            // predates per-account storage. After that it is never copied again, so every
+            // account created afterwards always starts with an empty database.
+            if (prefs.getString("legacy_db_claimed_by", null) != null) return
+
+            val target = java.io.File(dbDir, dbName)
+            val anotherAccountExists = (dbDir.listFiles() ?: emptyArray()).any {
+                it.name.startsWith("classhub_u_") && it.name.endsWith(".db") && it.name != dbName
+            }
+            if (target.exists() || anotherAccountExists) {
+                // This account is not the pre-upgrade one; keep its data isolated.
+                prefs.edit().putString("legacy_db_claimed_by", dbName).apply()
+                return
+            }
+
+            val legacy = java.io.File(dbDir, "classhub.db")
+            if (legacy.exists()) {
+                listOf("", "-wal", "-shm", "-journal").forEach { suffix ->
+                    val from = java.io.File(dbDir, "classhub.db$suffix")
+                    val to = java.io.File(dbDir, "$dbName$suffix")
+                    if (from.exists() && !to.exists()) {
+                        runCatching { from.copyTo(to, overwrite = false) }
+                    }
+                }
+            }
+            // Claim even if the copy was skipped or failed: no other account may inherit it.
+            prefs.edit().putString("legacy_db_claimed_by", dbName).apply()
+        }
     }
 }

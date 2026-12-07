@@ -50,6 +50,7 @@ class ClassViewModel(private val repository: ClassRepository) : ViewModel() {
         viewModelScope.launch {
             try {
                 val savedId = repository.save(item)
+                repository.shareSubjectColor(item.subject, savedId, item.color)
                 if (item.id != 0L) {
                     ReminderScheduler.cancel(context, item.id)
                 }

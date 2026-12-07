@@ -1,13 +1,19 @@
 package com.uep.classhub.ui.tasks
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -28,25 +34,30 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import com.uep.classhub.data.ClassEntity
 import com.uep.classhub.data.EventEntity
 import com.uep.classhub.data.NoteEntity
+import com.uep.classhub.data.ScheduleConflictDetector
 import com.uep.classhub.data.TaskEntity
 import com.uep.classhub.navigation.ClassHubBottomBar
 import com.uep.classhub.navigation.Screen
-import com.uep.classhub.ui.common.BackTopAppBar
+import com.uep.classhub.ui.common.ScreenTopAppBar
 import com.uep.classhub.ui.common.EmptyState
 import com.uep.classhub.ui.common.SectionCard
 import com.uep.classhub.ui.common.StatTile
-import com.uep.classhub.ui.common.backOrHome
+import com.uep.classhub.ui.common.SubjectColors
+import com.uep.classhub.viewmodel.ClassViewModel
 import com.uep.classhub.viewmodel.StudentViewModel
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -58,9 +69,11 @@ val eventTypes = listOf("Exam", "Holiday", "Event", "Deadline")
 @Composable
 fun TasksScreen(navController: NavHostController) {
     val vm: StudentViewModel = viewModel(factory = StudentViewModel.Factory)
+    val classVm: ClassViewModel = viewModel(factory = ClassViewModel.Factory)
     val tasks by vm.tasks.collectAsState()
     val events by vm.events.collectAsState()
     val notes by vm.notes.collectAsState()
+    val classes by classVm.allClasses.collectAsState()
 
     var tab by remember { mutableStateOf(0) }
     var taskDialog by remember { mutableStateOf<TaskEntity?>(null) }
@@ -72,9 +85,8 @@ fun TasksScreen(navController: NavHostController) {
 
     Scaffold(
         topBar = {
-            BackTopAppBar(
+            ScreenTopAppBar(
                 title = "Tasks",
-                onBack = { navController.backOrHome() },
                 actions = {
                     IconButton(onClick = { navController.navigate(Screen.Calendar.route) }) {
                         Icon(
@@ -160,10 +172,23 @@ fun TasksScreen(navController: NavHostController) {
                                     },
                                     supportingContent = {
                                         Column {
-                                            Text(
-                                                "Due ${vm.prettyDate(task.dueDate)}${if (task.time.isNotBlank()) " · ${task.time}" else ""}" +
-                                                    if (task.subject.isNotBlank()) " · ${task.subject}" else ""
-                                            )
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                if (task.subject.isNotBlank()) {
+                                                    Box(
+                                                        Modifier
+                                                            .size(9.dp)
+                                                            .background(
+                                                                SubjectColors.colorForSubject(task.subject),
+                                                                CircleShape
+                                                            )
+                                                    )
+                                                    Spacer(Modifier.width(6.dp))
+                                                }
+                                                Text(
+                                                    "Due ${vm.prettyDate(task.dueDate)}${if (task.time.isNotBlank()) " · ${task.time}" else ""}" +
+                                                        if (task.subject.isNotBlank()) " · ${task.subject}" else ""
+                                                )
+                                            }
                                             Text(
                                                 priorityLabels.getOrElse(task.priority) { "Medium" },
                                                 style = MaterialTheme.typography.labelSmall,
@@ -281,6 +306,7 @@ fun TasksScreen(navController: NavHostController) {
     if (showTaskDialog) {
         TaskDialog(
             initial = taskDialog,
+            classes = classes,
             onDismiss = { showTaskDialog = false },
             onSave = { task ->
                 vm.saveTask(task)
@@ -291,6 +317,7 @@ fun TasksScreen(navController: NavHostController) {
     if (showEventDialog) {
         EventDialog(
             initial = eventDialog,
+            classes = classes,
             onDismiss = { showEventDialog = false },
             onSave = { event -> vm.saveEvent(event); showEventDialog = false }
         )
@@ -317,6 +344,7 @@ fun countdownLabel(date: String): String = runCatching {
 @Composable
 private fun TaskDialog(
     initial: TaskEntity?,
+    classes: List<ClassEntity>,
     onDismiss: () -> Unit,
     onSave: (TaskEntity) -> Unit
 ) {
@@ -327,6 +355,13 @@ private fun TaskDialog(
     var priority by remember { mutableStateOf(initial?.priority ?: 1) }
     var notes by remember { mutableStateOf(initial?.notes ?: "") }
     var error by remember { mutableStateOf("") }
+    var conflicts by remember { mutableStateOf(emptyList<String>()) }
+    var confirmAnyway by remember { mutableStateOf(false) }
+
+    LaunchedEffect(dueDate, time) {
+        conflicts = emptyList()
+        confirmAnyway = false
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -347,28 +382,48 @@ private fun TaskDialog(
                     }
                 }
                 OutlinedTextField(notes, { notes = it }, label = { Text("Notes (optional)") }, minLines = 2)
+                ConflictWarning(conflicts)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                when {
-                    title.isBlank() -> error = "Please enter a title."
-                    runCatching { LocalDate.parse(dueDate) }.isFailure -> error = "Use a date like 2026-12-15."
-                    else -> onSave(
-                        TaskEntity(
-                            id = initial?.id ?: 0,
-                            title = title.trim(),
-                            subject = subject.trim(),
-                            dueDate = dueDate.trim(),
-                            time = time.trim(),
-                            priority = priority,
-                            isDone = initial?.isDone ?: false,
-                            notes = notes.trim()
-                        )
-                    )
+                if (title.isBlank()) {
+                    error = "Please enter a title."
+                    return@TextButton
                 }
-            }) { Text("Save") }
+                if (runCatching { LocalDate.parse(dueDate) }.isFailure) {
+                    error = "Use a date like 2026-12-15."
+                    return@TextButton
+                }
+                if (!confirmAnyway) {
+                    val found = ScheduleConflictDetector.findActivityConflicts(
+                        date = dueDate.trim(),
+                        time = time.trim(),
+                        classes = classes
+                    )
+                    if (found.isNotEmpty()) {
+                        conflicts = found
+                        confirmAnyway = true
+                        error = ""
+                        return@TextButton
+                    }
+                }
+                onSave(
+                    TaskEntity(
+                        id = initial?.id ?: 0,
+                        title = title.trim(),
+                        subject = subject.trim(),
+                        dueDate = dueDate.trim(),
+                        time = time.trim(),
+                        priority = priority,
+                        isDone = initial?.isDone ?: false,
+                        notes = notes.trim()
+                    )
+                )
+            }) {
+                Text(if (confirmAnyway && conflicts.isNotEmpty()) "Save anyway" else "Save")
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
@@ -377,6 +432,7 @@ private fun TaskDialog(
 @Composable
 fun EventDialog(
     initial: EventEntity?,
+    classes: List<ClassEntity>,
     onDismiss: () -> Unit,
     onSave: (EventEntity) -> Unit
 ) {
@@ -387,6 +443,13 @@ fun EventDialog(
     var important by remember { mutableStateOf(initial?.important ?: false) }
     var notes by remember { mutableStateOf(initial?.notes ?: "") }
     var error by remember { mutableStateOf("") }
+    var conflicts by remember { mutableStateOf(emptyList<String>()) }
+    var confirmAnyway by remember { mutableStateOf(false) }
+
+    LaunchedEffect(date, time) {
+        conflicts = emptyList()
+        confirmAnyway = false
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -408,30 +471,83 @@ fun EventDialog(
                     leadingIcon = { Text("⭐") }
                 )
                 OutlinedTextField(notes, { notes = it }, label = { Text("Notes (optional)") }, minLines = 2)
+                ConflictWarning(conflicts)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                when {
-                    title.isBlank() -> error = "Please enter a title."
-                    runCatching { LocalDate.parse(date) }.isFailure -> error = "Use a date like 2026-12-15."
-                    else -> onSave(
-                        EventEntity(
-                            id = initial?.id ?: 0,
-                            title = title.trim(),
-                            type = type,
-                            date = date.trim(),
-                            time = time.trim(),
-                            important = important,
-                            notes = notes.trim()
-                        )
-                    )
+                if (title.isBlank()) {
+                    error = "Please enter a title."
+                    return@TextButton
                 }
-            }) { Text("Save") }
+                if (runCatching { LocalDate.parse(date) }.isFailure) {
+                    error = "Use a date like 2026-12-15."
+                    return@TextButton
+                }
+                if (!confirmAnyway) {
+                    val found = ScheduleConflictDetector.findActivityConflicts(
+                        date = date.trim(),
+                        time = time.trim(),
+                        classes = classes
+                    )
+                    if (found.isNotEmpty()) {
+                        conflicts = found
+                        confirmAnyway = true
+                        error = ""
+                        return@TextButton
+                    }
+                }
+                onSave(
+                    EventEntity(
+                        id = initial?.id ?: 0,
+                        title = title.trim(),
+                        type = type,
+                        date = date.trim(),
+                        time = time.trim(),
+                        important = important,
+                        notes = notes.trim()
+                    )
+                )
+            }) {
+                Text(if (confirmAnyway && conflicts.isNotEmpty()) "Save anyway" else "Save")
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
+}
+
+@Composable
+private fun ConflictWarning(conflicts: List<String>) {
+    if (conflicts.isEmpty()) return
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer
+        )
+    ) {
+        Column(
+            Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                "This overlaps a class",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
+            conflicts.forEach { line ->
+                Text(
+                    "• $line",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+            Text(
+                "Tap Save anyway to keep it.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
+        }
+    }
 }
 
 @Composable

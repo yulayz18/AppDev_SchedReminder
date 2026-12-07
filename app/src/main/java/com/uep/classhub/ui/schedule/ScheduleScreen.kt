@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -47,10 +48,10 @@ import androidx.navigation.NavHostController
 import com.uep.classhub.data.ClassEntity
 import com.uep.classhub.navigation.ClassHubBottomBar
 import com.uep.classhub.navigation.Screen
-import com.uep.classhub.ui.common.BackTopAppBar
+import com.uep.classhub.ui.common.ScreenTopAppBar
 import com.uep.classhub.ui.common.ProfessorAvatar
 import com.uep.classhub.ui.common.SectionCard
-import com.uep.classhub.ui.common.backOrHome
+import com.uep.classhub.ui.common.SubjectColors
 import com.uep.classhub.viewmodel.ClassViewModel
 import com.uep.classhub.viewmodel.StudentViewModel
 
@@ -69,9 +70,8 @@ fun ScheduleScreen(navController: NavHostController) {
 
     Scaffold(
         topBar = {
-            BackTopAppBar(
+            ScreenTopAppBar(
                 title = "Schedule",
-                onBack = { navController.backOrHome() },
                 actions = {
                     IconButton(onClick = { navController.navigate(Screen.Calendar.route) }) {
                         Icon(
@@ -180,6 +180,7 @@ fun ScheduleScreen(navController: NavHostController) {
                         }
                     }
                     items(dayClasses, key = { it.id }) { c ->
+                        val classColor = SubjectColors.colorForClass(c)
                         val dismissState = rememberSwipeToDismissBoxState(
                             confirmValueChange = { value ->
                                 if (value == SwipeToDismissBoxValue.EndToStart) {
@@ -220,11 +221,20 @@ fun ScheduleScreen(navController: NavHostController) {
                             ) {
                                 ListItem(
                                     leadingContent = {
-                                        ProfessorAvatar(
-                                            photoPath = c.professorPhotoPath,
-                                            name = c.instructor,
-                                            size = 48.dp
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Box(
+                                                Modifier
+                                                    .width(5.dp)
+                                                    .height(44.dp)
+                                                    .background(classColor, MaterialTheme.shapes.small)
+                                            )
+                                            Spacer(Modifier.width(10.dp))
+                                            ProfessorAvatar(
+                                                photoPath = c.professorPhotoPath,
+                                                name = c.instructor,
+                                                size = 48.dp
+                                            )
+                                        }
                                     },
                                     headlineContent = {
                                         Text(c.subject, style = MaterialTheme.typography.titleMedium)

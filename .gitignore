@@ -1,6 +1,11 @@
 # Local machine configuration
 /local.properties
 
+# Signing secrets (keystore + passwords)
+/keystore.properties
+/*.jks
+/*.keystore
+
 # Gradle / Kotlin caches
 /.gradle/
 /.kotlin/

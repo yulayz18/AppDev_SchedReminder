@@ -47,9 +47,11 @@ import androidx.navigation.NavHostController
 import com.uep.classhub.data.ClassEntity
 import com.uep.classhub.navigation.ClassHubBottomBar
 import com.uep.classhub.navigation.Screen
-import com.uep.classhub.ui.common.BackTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBar
 import com.uep.classhub.ui.common.ProfessorAvatar
 import com.uep.classhub.ui.common.SectionCard
+import com.uep.classhub.ui.common.SubjectColors
 import com.uep.classhub.ui.common.findActivity
 import com.uep.classhub.ui.tasks.countdownLabel
 import com.uep.classhub.viewmodel.AuthViewModel
@@ -92,9 +94,9 @@ fun HomeScreen(navController: NavHostController) {
 
     Scaffold(
         topBar = {
-            BackTopAppBar(
-                title = "Good morning, $displayName 👋",
-                onBack = { context.findActivity()?.finish() },
+            @OptIn(ExperimentalMaterial3Api::class)
+            TopAppBar(
+                title = { Text("Good morning, $displayName 👋") },
                 actions = {
                     IconButton(onClick = { navController.navigate(Screen.Notifications.route) }) {
                         Icon(
@@ -236,11 +238,23 @@ fun HomeScreen(navController: NavHostController) {
                 ) {
                     ListItem(
                         leadingContent = {
-                            ProfessorAvatar(
-                                photoPath = c.professorPhotoPath,
-                                name = c.instructor,
-                                size = 48.dp
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier
+                                        .width(5.dp)
+                                        .height(44.dp)
+                                        .background(
+                                            SubjectColors.colorForClass(c),
+                                            RoundedCornerShape(3.dp)
+                                        )
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                ProfessorAvatar(
+                                    photoPath = c.professorPhotoPath,
+                                    name = c.instructor,
+                                    size = 48.dp
+                                )
+                            }
                         },
                         headlineContent = { Text(c.subject, style = MaterialTheme.typography.titleMedium) },
                         supportingContent = {
@@ -253,15 +267,9 @@ fun HomeScreen(navController: NavHostController) {
                 }
             }
 
-            item {
-                SectionCard("Pending assignments", "Assignments and homework due soon") {
-                    if (pending.isEmpty()) {
-                        Text(
-                            "You're all caught up.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
+            if (pending.isNotEmpty()) {
+                item {
+                    SectionCard("Pending assignments", "Assignments and homework due soon") {
                         pending.forEach { task ->
                             Row(
                                 Modifier.fillMaxWidth(),
@@ -278,22 +286,16 @@ fun HomeScreen(navController: NavHostController) {
                                 Text(countdownLabel(task.dueDate), style = MaterialTheme.typography.labelLarge)
                             }
                         }
-                    }
-                    TextButton(onClick = { navController.navigate(Screen.Tasks.route) }) {
-                        Text("Open tasks")
+                        TextButton(onClick = { navController.navigate(Screen.Tasks.route) }) {
+                            Text("Open tasks")
+                        }
                     }
                 }
             }
 
-            item {
-                SectionCard("Upcoming exams", "Exam countdown") {
-                    if (exams.isEmpty()) {
-                        Text(
-                            "No exams on the calendar yet.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
+            if (exams.isNotEmpty()) {
+                item {
+                    SectionCard("Upcoming exams", "Exam countdown") {
                         exams.forEach { exam ->
                             Row(
                                 Modifier.fillMaxWidth(),
@@ -310,9 +312,9 @@ fun HomeScreen(navController: NavHostController) {
                                 Text(countdownLabel(exam.date), style = MaterialTheme.typography.labelLarge)
                             }
                         }
-                    }
-                    TextButton(onClick = { navController.navigate(Screen.Calendar.route) }) {
-                        Text("Open calendar")
+                        TextButton(onClick = { navController.navigate(Screen.Calendar.route) }) {
+                            Text("Open calendar")
+                        }
                     }
                 }
             }
