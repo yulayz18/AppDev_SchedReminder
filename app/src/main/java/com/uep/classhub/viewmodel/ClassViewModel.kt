@@ -47,16 +47,30 @@ class ClassViewModel(private val repository: ClassRepository) : ViewModel() {
         allClasses.value.filter { it.dayOfWeek == day }
 
     fun save(item: ClassEntity, context: Context, onSaved: (Long) -> Unit = {}) {
+        saveMany(listOf(item), context) { ids -> onSaved(ids.firstOrNull() ?: 0L) }
+    }
+
+    /**
+     * Saves one class per selected day in a single trip. Each day is stored as its own
+     * row so it can keep a different time (and its own reminder alarm), and updating an
+     * existing class reuses that row's id instead of creating a duplicate.
+     */
+    fun saveMany(items: List<ClassEntity>, context: Context, onSaved: (List<Long>) -> Unit = {}) {
+        if (items.isEmpty()) return
         viewModelScope.launch {
             try {
-                val savedId = repository.save(item)
-                repository.shareSubjectColor(item.subject, savedId, item.color)
-                if (item.id != 0L) {
-                    ReminderScheduler.cancel(context, item.id)
+                val savedIds = mutableListOf<Long>()
+                items.forEach { item ->
+                    val savedId = repository.save(item)
+                    repository.shareSubjectColor(item.subject, savedId, item.color)
+                    if (item.id != 0L) {
+                        ReminderScheduler.cancel(context, item.id)
+                    }
+                    ReminderScheduler.schedule(context, item.copy(id = savedId))
+                    savedIds += savedId
                 }
-                ReminderScheduler.schedule(context, item.copy(id = savedId))
                 _error.value = null
-                onSaved(savedId)
+                onSaved(savedIds)
             } catch (e: IllegalArgumentException) {
                 _error.value = e.message ?: "Please check the class details."
             } catch (e: Exception) {

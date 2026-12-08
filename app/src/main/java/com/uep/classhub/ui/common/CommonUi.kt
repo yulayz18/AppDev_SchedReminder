@@ -17,8 +17,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SectionCard(
     title: String,
-    subtitle: String? = null,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     content: @Composable () -> Unit
 ) {
     Card(

@@ -9,6 +9,12 @@ class AuthRepository(context: Context) {
 
     fun currentUser(): UserAccount? = prefs.currentUser()
 
+    /** Stores the current account's profile picture path (or clears it when null). */
+    fun setProfilePhotoPath(path: String?) {
+        val email = prefs.currentUser()?.email ?: return
+        prefs.setProfilePhotoPath(email, path)
+    }
+
     suspend fun signUp(name: String, email: String, password: String): AuthResult =
         prefs.signUp(name, email, password)
 

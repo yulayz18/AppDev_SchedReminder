@@ -66,6 +66,20 @@ android {
     buildFeatures {
         compose = true
     }
+
+    lint {
+        // These detectors only flag that newer library/tooling versions exist.
+        // Versions are intentionally pinned to a tested, stable set, so bumping
+        // them is a separate verified migration rather than a lint fix.
+        // OldTargetApi is muted because the only installed API 37 platform is an
+        // incomplete preview; the app targets the latest stable SDK (36).
+        disable += setOf(
+            "GradleDependency",
+            "NewerVersionAvailable",
+            "AndroidGradlePluginVersion",
+            "OldTargetApi"
+        )
+    }
 }
 
 dependencies {

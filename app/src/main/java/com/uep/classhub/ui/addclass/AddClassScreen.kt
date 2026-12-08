@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -40,6 +41,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -81,14 +85,22 @@ fun AddClassScreen(navController: NavHostController, editId: Long? = null) {
     var instructor by remember { mutableStateOf("") }
     var room by remember { mutableStateOf("") }
     var photoPath by remember { mutableStateOf("") }
-    var day by remember { mutableIntStateOf(1) }
-    var start by remember { mutableStateOf("10:00") }
-    var end by remember { mutableStateOf("12:00") }
+    // Each selected day keeps its own start/end, so two classes a week can meet at
+    // different times. Every day is saved as a separate weekly class entry.
+    val selectedDays = remember { mutableStateListOf(1) }
+    val dayTimes = remember {
+        mutableStateMapOf<Int, Pair<String, String>>().apply { put(1, "10:00" to "12:00") }
+    }
     var reminder by remember { mutableIntStateOf(15) }
+    var customReminder by remember { mutableStateOf(false) }
+    var customMinutesText by remember { mutableStateOf("45") }
     var color by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
-    var pendingItem by remember { mutableStateOf<ClassEntity?>(null) }
+    var pendingItems by remember { mutableStateOf<List<ClassEntity>>(emptyList()) }
     var pendingConflicts by remember { mutableStateOf<List<ScheduleConflict>>(emptyList()) }
+
+    val weekDays = listOf(1 to "Mon", 2 to "Tue", 3 to "Wed", 4 to "Thu", 5 to "Fri", 6 to "Sat", 7 to "Sun")
+    val intervals = listOf(0 to "Off", 5 to "5m", 10 to "10m", 15 to "15m", 30 to "30m", 60 to "1h")
 
     LaunchedEffect(existing?.id) {
         existing?.let {
@@ -96,10 +108,13 @@ fun AddClassScreen(navController: NavHostController, editId: Long? = null) {
             instructor = it.instructor
             room = it.room
             photoPath = it.professorPhotoPath
-            day = it.dayOfWeek
-            start = it.startTime
-            end = it.endTime
+            selectedDays.clear()
+            selectedDays.add(it.dayOfWeek)
+            dayTimes.clear()
+            dayTimes[it.dayOfWeek] = it.startTime to it.endTime
             reminder = it.reminderMinutes
+            customReminder = intervals.none { (min, _) -> min == it.reminderMinutes }
+            customMinutesText = it.reminderMinutes.toString()
             color = it.color
         }
     }
@@ -108,16 +123,32 @@ fun AddClassScreen(navController: NavHostController, editId: Long? = null) {
         SubjectColors.resolveForSave(subject, classes, editId, color)
     }
 
-    fun saveNow(item: ClassEntity) {
-        vm.save(item, ctx) { savedId ->
+    fun saveNow(items: List<ClassEntity>) {
+        vm.saveMany(items, ctx) { savedIds ->
             if (editId == null) {
-                navController.navigate(Screen.Details.create(savedId)) {
-                    popUpTo(Screen.AddClass.route) { inclusive = true }
+                savedIds.firstOrNull()?.let { id ->
+                    navController.navigate(Screen.Details.create(id)) {
+                        popUpTo(Screen.AddClass.route) { inclusive = true }
+                    }
                 }
             } else {
                 navController.popBackStack()
             }
         }
+    }
+
+    fun toggleDay(value: Int) {
+        if (selectedDays.contains(value)) {
+            // The class being edited keeps its original day so its row is not deleted.
+            if (editId != null && value == existing?.dayOfWeek) return
+            selectedDays.remove(value)
+            dayTimes.remove(value)
+        } else {
+            val template = dayTimes.values.firstOrNull() ?: ("10:00" to "12:00")
+            selectedDays.add(value)
+            dayTimes[value] = template
+        }
+        error = null
     }
 
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -128,9 +159,6 @@ fun AddClassScreen(navController: NavHostController, editId: Long? = null) {
             }
         }
     }
-
-    val days = listOf(1 to "Mon", 2 to "Tue", 3 to "Wed", 4 to "Thu", 5 to "Fri", 6 to "Sat", 7 to "Sun")
-    val intervals = listOf(0 to "Off", 5 to "5m", 10 to "10m", 15 to "15m", 30 to "30m", 60 to "1h")
 
     Scaffold(
         topBar = {
@@ -258,51 +286,111 @@ fun AddClassScreen(navController: NavHostController, editId: Long? = null) {
                 }
             }
 
-            SectionCard(title = "Schedule") {
-                Text("Day", style = MaterialTheme.typography.labelLarge)
+            SectionCard(
+                title = "Schedule",
+                subtitle = "Pick one or more days. Each selected day can have its own time."
+            ) {
+                Text("Days", style = MaterialTheme.typography.labelLarge)
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    days.forEach { (value, label) ->
+                    weekDays.forEach { (value, label) ->
                         FilterChip(
-                            selected = day == value,
-                            onClick = { day = value },
+                            selected = selectedDays.contains(value),
+                            onClick = { toggleDay(value) },
                             label = { Text(label) }
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = start,
-                        onValueChange = { start = it },
-                        label = { Text("Start (HH:MM)") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
+
+                val orderedDays = selectedDays.sorted()
+                if (orderedDays.isEmpty()) {
+                    Text(
+                        "Pick at least one day for this class.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
                     )
-                    OutlinedTextField(
-                        value = end,
-                        onValueChange = { end = it },
-                        label = { Text("End (HH:MM)") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
+                }
+                orderedDays.forEach { dayValue ->
+                    val times = dayTimes[dayValue] ?: ("10:00" to "12:00")
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                fullDayName(dayValue),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.weight(1f))
+                            if (editId == null || dayValue != existing?.dayOfWeek) {
+                                TextButton(onClick = { toggleDay(dayValue) }) { Text("Remove") }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedTextField(
+                                value = times.first,
+                                onValueChange = { dayTimes[dayValue] = it to times.second },
+                                label = { Text("Start (HH:MM)") },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = times.second,
+                                onValueChange = { dayTimes[dayValue] = times.first to it },
+                                label = { Text("End (HH:MM)") },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true
+                            )
+                        }
+                    }
                 }
             }
 
-            SectionCard(title = "Reminder") {
+            SectionCard(
+                title = "Reminder",
+                subtitle = "Pick a preset, or choose Custom to type your own number of minutes before class."
+            ) {
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     intervals.forEach { (min, label) ->
                         FilterChip(
-                            selected = reminder == min,
-                            onClick = { reminder = min },
+                            selected = !customReminder && reminder == min,
+                            onClick = {
+                                customReminder = false
+                                reminder = min
+                                error = null
+                            },
                             label = { Text(label) }
                         )
                     }
+                    FilterChip(
+                        selected = customReminder,
+                        onClick = {
+                            customReminder = true
+                            error = null
+                        },
+                        label = { Text("Custom") }
+                    )
                 }
+                if (customReminder) {
+                    OutlinedTextField(
+                        value = customMinutesText,
+                        onValueChange = { customMinutesText = it.filter { ch -> ch.isDigit() }.take(5) },
+                        label = { Text("Minutes before class") },
+                        supportingText = { Text("For example 45 means 45 minutes before class starts.") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                }
+                val effectiveReminder = if (customReminder) customMinutesText.toIntOrNull() ?: 0 else reminder
+                Text(
+                    reminderHint(selectedDays.sorted(), dayTimes, effectiveReminder),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             Button(
@@ -311,41 +399,63 @@ fun AddClassScreen(navController: NavHostController, editId: Long? = null) {
                         error = "Please enter a subject before saving."
                         return@Button
                     }
-                    val parsedStart = runCatching { LocalTime.parse(start.trim()) }.getOrNull()
-                    val parsedEnd = runCatching { LocalTime.parse(end.trim()) }.getOrNull()
-                    if (parsedStart == null || parsedEnd == null) {
-                        error = "Use 24-hour times like 09:30."
+                    val orderedDays = selectedDays.sorted()
+                    if (orderedDays.isEmpty()) {
+                        error = "Pick at least one day for this class."
                         return@Button
                     }
-                    if (!parsedEnd.isAfter(parsedStart)) {
-                        error = "End time must be after the start time."
+                    val effectiveReminder =
+                        if (customReminder) customMinutesText.trim().toIntOrNull() else reminder
+                    if (effectiveReminder == null || (customReminder && effectiveReminder <= 0)) {
+                        error = "Enter how many minutes before class to be reminded (for example 45)."
                         return@Button
                     }
                     val formatter = DateTimeFormatter.ofPattern("HH:mm")
-                    val item = ClassEntity(
-                        id = editId ?: 0L,
-                        subject = subject.trim(),
-                        instructor = instructor.trim(),
-                        room = room.trim(),
-                        dayOfWeek = day,
-                        startTime = parsedStart.format(formatter),
-                        endTime = parsedEnd.format(formatter),
-                        reminderMinutes = reminder,
-                        professorPhotoPath = photoPath,
-                        color = autoColor
-                    )
-                    val conflicts = ScheduleConflictDetector.findConflicts(
-                        candidate = item,
-                        existingClasses = classes,
-                        events = events,
-                        tasks = tasks
-                    )
+                    val parsedDays = mutableListOf<Triple<Int, LocalTime, LocalTime>>()
+                    for (dayValue in orderedDays) {
+                        val times = dayTimes[dayValue] ?: ("10:00" to "12:00")
+                        val parsedStart = runCatching { LocalTime.parse(times.first.trim()) }.getOrNull()
+                        val parsedEnd = runCatching { LocalTime.parse(times.second.trim()) }.getOrNull()
+                        if (parsedStart == null || parsedEnd == null) {
+                            error = "Use 24-hour times like 09:30."
+                            return@Button
+                        }
+                        if (!parsedEnd.isAfter(parsedStart)) {
+                            error = "End time must be after the start time."
+                            return@Button
+                        }
+                        parsedDays += Triple(dayValue, parsedStart, parsedEnd)
+                    }
+                    val items = parsedDays.map { (dayValue, parsedStart, parsedEnd) ->
+                        ClassEntity(
+                            id = if (editId != null && dayValue == existing?.dayOfWeek) editId else 0L,
+                            subject = subject.trim(),
+                            instructor = instructor.trim(),
+                            room = room.trim(),
+                            dayOfWeek = dayValue,
+                            startTime = parsedStart.format(formatter),
+                            endTime = parsedEnd.format(formatter),
+                            reminderMinutes = effectiveReminder,
+                            professorPhotoPath = photoPath,
+                            color = autoColor
+                        )
+                    }
+                    error = null
+                    val conflicts = items
+                        .flatMap { candidate ->
+                            ScheduleConflictDetector.findConflicts(
+                                candidate = candidate,
+                                existingClasses = classes,
+                                events = events,
+                                tasks = tasks
+                            )
+                        }
+                        .distinctBy { it.detail }
                     if (conflicts.isNotEmpty()) {
-                        error = null
                         pendingConflicts = conflicts
-                        pendingItem = item
+                        pendingItems = items
                     } else {
-                        saveNow(item)
+                        saveNow(items)
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -359,10 +469,10 @@ fun AddClassScreen(navController: NavHostController, editId: Long? = null) {
         }
     }
 
-    pendingItem?.let { item ->
+    if (pendingItems.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = {
-                pendingItem = null
+                pendingItems = emptyList()
                 pendingConflicts = emptyList()
             },
             title = { Text("Schedule conflict detected") },
@@ -381,16 +491,17 @@ fun AddClassScreen(navController: NavHostController, editId: Long? = null) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    pendingItem = null
+                    val items = pendingItems
+                    pendingItems = emptyList()
                     pendingConflicts = emptyList()
-                    saveNow(item)
+                    saveNow(items)
                 }) {
                     Text("Save anyway", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = {
-                    pendingItem = null
+                    pendingItems = emptyList()
                     pendingConflicts = emptyList()
                 }) {
                     Text("Go back")
@@ -422,5 +533,51 @@ private fun SectionCard(
             }
             content()
         }
+    }
+}
+
+private fun fullDayName(day: Int): String = when (day) {
+    1 -> "Monday"
+    2 -> "Tuesday"
+    3 -> "Wednesday"
+    4 -> "Thursday"
+    5 -> "Friday"
+    6 -> "Saturday"
+    7 -> "Sunday"
+    else -> "Day $day"
+}
+
+private fun shortDayName(day: Int): String = when (day) {
+    1 -> "Mon"
+    2 -> "Tue"
+    3 -> "Wed"
+    4 -> "Thu"
+    5 -> "Fri"
+    6 -> "Sat"
+    7 -> "Sun"
+    else -> "Day $day"
+}
+
+/**
+ * Human-readable summary of when the reminder will fire, so a custom number of
+ * minutes is easy to understand ("Reminds you at 09:15 (Mon)").
+ */
+private fun reminderHint(
+    days: List<Int>,
+    times: Map<Int, Pair<String, String>>,
+    minutes: Int
+): String {
+    if (minutes <= 0) return "Reminders are off for this class."
+    val formatter = DateTimeFormatter.ofPattern("HH:mm")
+    val parts = days.mapNotNull { day ->
+        val start = times[day]?.first?.trim()
+            ?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+            ?: return@mapNotNull null
+        "${shortDayName(day)} ${start.minusMinutes(minutes.toLong()).format(formatter)}"
+    }
+    return if (parts.isEmpty()) {
+        "We'll remind you $minutes minutes before class."
+    } else {
+        "Reminds you at ${parts.joinToString(", ")} ($minutes min before class)."
     }
 }

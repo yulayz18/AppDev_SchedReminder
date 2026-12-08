@@ -269,7 +269,7 @@ fun HomeScreen(navController: NavHostController) {
 
             if (pending.isNotEmpty()) {
                 item {
-                    SectionCard("Pending assignments", "Assignments and homework due soon") {
+                    SectionCard("Pending assignments", subtitle = "Assignments and homework due soon") {
                         pending.forEach { task ->
                             Row(
                                 Modifier.fillMaxWidth(),
@@ -295,7 +295,7 @@ fun HomeScreen(navController: NavHostController) {
 
             if (exams.isNotEmpty()) {
                 item {
-                    SectionCard("Upcoming exams", "Exam countdown") {
+                    SectionCard("Upcoming exams", subtitle = "Exam countdown") {
                         exams.forEach { exam ->
                             Row(
                                 Modifier.fillMaxWidth(),

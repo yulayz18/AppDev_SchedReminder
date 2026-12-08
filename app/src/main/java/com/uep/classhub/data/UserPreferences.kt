@@ -3,6 +3,7 @@ package com.uep.classhub.data
 import android.content.Context
 import android.os.Build
 import android.util.Base64
+import androidx.core.content.edit
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
@@ -34,7 +35,7 @@ class UserPreferences(context: Context) {
     fun currentUser(): UserAccount? {
         val email = prefs.getString(KEY_CURRENT_EMAIL, null) ?: return null
         val name = nameFor(email) ?: email.substringBefore('@')
-        return UserAccount(name = name, email = email)
+        return UserAccount(name = name, email = email, photoPath = profilePhotoPath(email))
     }
 
     fun signUp(name: String, email: String, password: String): AuthResult {
@@ -63,10 +64,10 @@ class UserPreferences(context: Context) {
             return registerFailure(normalizedEmail)
         }
 
-        prefs.edit()
-            .remove(failedKey(normalizedEmail))
-            .remove(lockKey(normalizedEmail))
-            .apply()
+        prefs.edit {
+            remove(failedKey(normalizedEmail))
+            remove(lockKey(normalizedEmail))
+        }
 
         if (isLegacyHash(storedHash)) writeCredential(normalizedEmail, password)
         setCurrent(normalizedEmail, name)
@@ -76,7 +77,7 @@ class UserPreferences(context: Context) {
     fun storeLocalAccount(name: String, email: String, password: String) {
         val normalizedEmail = normalized(email)
         writeCredential(normalizedEmail, password)
-        prefs.edit().putString(nameKey(normalizedEmail), name.trim()).apply()
+        prefs.edit { putString(nameKey(normalizedEmail), name.trim()) }
         setCurrent(normalizedEmail, name.trim())
     }
 
@@ -93,30 +94,40 @@ class UserPreferences(context: Context) {
     fun nameFor(email: String): String? =
         prefs.getString(nameKey(normalized(email)), null)
 
+    fun profilePhotoPath(email: String): String? =
+        prefs.getString(photoKey(normalized(email)), null)
+
+    fun setProfilePhotoPath(email: String, path: String?) {
+        val key = photoKey(normalized(email))
+        prefs.edit {
+            if (path.isNullOrBlank()) remove(key) else putString(key, path)
+        }
+    }
+
     fun markMigrated(email: String) {
-        prefs.edit().putBoolean(migratedKey(normalized(email)), true).apply()
+        prefs.edit { putBoolean(migratedKey(normalized(email)), true) }
     }
 
     fun isMigrated(email: String): Boolean =
         prefs.getBoolean(migratedKey(normalized(email)), false)
 
     fun logout() {
-        prefs.edit()
-            .putBoolean(KEY_LOGGED_IN, false)
-            .remove(KEY_CURRENT_EMAIL)
-            .apply()
+        prefs.edit {
+            putBoolean(KEY_LOGGED_IN, false)
+            remove(KEY_CURRENT_EMAIL)
+        }
     }
 
     private fun registerFailure(email: String): AuthResult {
         val attempts = prefs.getInt(failedKey(email), 0) + 1
         if (attempts >= MAX_ATTEMPTS) {
-            prefs.edit()
-                .putInt(failedKey(email), 0)
-                .putLong(lockKey(email), System.currentTimeMillis() + LOCK_DURATION_MS)
-                .apply()
+            prefs.edit {
+                putInt(failedKey(email), 0)
+                putLong(lockKey(email), System.currentTimeMillis() + LOCK_DURATION_MS)
+            }
             return AuthResult.error("Too many attempts. Try again in ${LOCK_DURATION_MS / 1000} seconds.")
         }
-        prefs.edit().putInt(failedKey(email), attempts).apply()
+        prefs.edit { putInt(failedKey(email), attempts) }
         return AuthResult.error("Incorrect password.")
     }
 
@@ -124,12 +135,12 @@ class UserPreferences(context: Context) {
         val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
         val algorithm = credentialAlgorithm()
         val hash = derive(password, salt, ITERATIONS, algorithm)
-        prefs.edit()
-            .putString(saltKey(email), Base64.encodeToString(salt, Base64.NO_WRAP))
-            .putString(algorithmKey(email), algorithm)
-            .putInt(iterationsKey(email), ITERATIONS)
-            .putString(passwordKey(email), Base64.encodeToString(hash, Base64.NO_WRAP))
-            .apply()
+        prefs.edit {
+            putString(saltKey(email), Base64.encodeToString(salt, Base64.NO_WRAP))
+            putString(algorithmKey(email), algorithm)
+            putInt(iterationsKey(email), ITERATIONS)
+            putString(passwordKey(email), Base64.encodeToString(hash, Base64.NO_WRAP))
+        }
     }
 
     private fun verify(email: String, password: String, storedHash: String): Boolean {
@@ -170,11 +181,11 @@ class UserPreferences(context: Context) {
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
     private fun setCurrent(email: String, name: String) {
-        prefs.edit()
-            .putBoolean(KEY_LOGGED_IN, true)
-            .putString(KEY_CURRENT_EMAIL, email)
-            .putString(nameKey(email), name)
-            .apply()
+        prefs.edit {
+            putBoolean(KEY_LOGGED_IN, true)
+            putString(KEY_CURRENT_EMAIL, email)
+            putString(nameKey(email), name)
+        }
     }
 
     private fun validate(name: String, email: String, password: String): String? = when {
@@ -187,6 +198,7 @@ class UserPreferences(context: Context) {
     private fun normalized(email: String) = email.trim().lowercase()
 
     private fun nameKey(email: String) = "${KEY_ACCOUNT}${email}:name"
+    private fun photoKey(email: String) = "${KEY_ACCOUNT}${email}:photo"
     private fun passwordKey(email: String) = "${KEY_ACCOUNT}${email}:password"
     private fun saltKey(email: String) = "${KEY_ACCOUNT}${email}:salt"
     private fun algorithmKey(email: String) = "${KEY_ACCOUNT}${email}:algorithm"

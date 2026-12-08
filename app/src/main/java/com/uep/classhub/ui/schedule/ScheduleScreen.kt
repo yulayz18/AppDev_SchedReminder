@@ -119,7 +119,7 @@ fun ScheduleScreen(navController: NavHostController) {
                     }.map { it.time to it.title }
                     val ordered = (todayClasses + todayTasks).sortedBy { it.first }
 
-                    SectionCard("Smart Schedule", "Classes and tasks for today, organized by time") {
+                    SectionCard("Smart Schedule", subtitle = "Classes and tasks for today, organized by time") {
                         if (ordered.isEmpty()) {
                             Text(
                                 "Nothing planned for today.",
@@ -147,7 +147,7 @@ fun ScheduleScreen(navController: NavHostController) {
                     )
                     SectionCard(
                         "Free Time Finder",
-                        "Open windows between 08:00 and 18:00 based on your timetable"
+                        subtitle = "Open windows between 08:00 and 18:00 based on your timetable"
                     ) {
                         if (free.isEmpty()) {
                             Text(

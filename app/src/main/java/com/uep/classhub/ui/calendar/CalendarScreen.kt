@@ -182,7 +182,7 @@ fun CalendarScreen(navController: NavHostController) {
             }
 
             item {
-                SectionCard("Upcoming deadlines", "Assignments and homework due soon") {
+                SectionCard("Upcoming deadlines", subtitle = "Assignments and homework due soon") {
                     val upcoming = vm.upcomingDeadlines().take(5)
                     if (upcoming.isEmpty()) {
                         Text(

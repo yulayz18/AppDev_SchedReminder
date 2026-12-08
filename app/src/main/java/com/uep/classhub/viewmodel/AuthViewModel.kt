@@ -46,6 +46,11 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
         }
     }
 
+    fun setProfilePhoto(path: String?) {
+        repository.setProfilePhotoPath(path)
+        _currentUser.value = repository.currentUser()
+    }
+
     fun logout() {
         repository.logout()
         AppContainer.invalidate(ClassHubApp.instance.applicationContext)

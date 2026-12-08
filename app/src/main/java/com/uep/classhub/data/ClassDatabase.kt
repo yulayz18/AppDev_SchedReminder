@@ -1,6 +1,7 @@
 package com.uep.classhub.data
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -212,7 +213,7 @@ abstract class ClassDatabase : RoomDatabase() {
             }
             if (target.exists() || anotherAccountExists) {
                 // This account is not the pre-upgrade one; keep its data isolated.
-                prefs.edit().putString("legacy_db_claimed_by", dbName).apply()
+                prefs.edit { putString("legacy_db_claimed_by", dbName) }
                 return
             }
 
@@ -227,7 +228,7 @@ abstract class ClassDatabase : RoomDatabase() {
                 }
             }
             // Claim even if the copy was skipped or failed: no other account may inherit it.
-            prefs.edit().putString("legacy_db_claimed_by", dbName).apply()
+            prefs.edit { putString("legacy_db_claimed_by", dbName) }
         }
     }
 }

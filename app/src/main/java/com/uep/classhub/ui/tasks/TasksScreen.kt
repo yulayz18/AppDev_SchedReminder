@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -75,7 +76,7 @@ fun TasksScreen(navController: NavHostController) {
     val notes by vm.notes.collectAsState()
     val classes by classVm.allClasses.collectAsState()
 
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { mutableIntStateOf(0) }
     var taskDialog by remember { mutableStateOf<TaskEntity?>(null) }
     var showTaskDialog by remember { mutableStateOf(false) }
     var eventDialog by remember { mutableStateOf<EventEntity?>(null) }
@@ -207,7 +208,7 @@ fun TasksScreen(navController: NavHostController) {
                     }
                     1 -> {
                         item {
-                            SectionCard("Upcoming exams", "Countdown to your next examination") {
+                            SectionCard("Upcoming exams", subtitle = "Countdown to your next examination") {
                                 val exams = vm.upcomingExams()
                                 if (exams.isEmpty()) {
                                     Text(
@@ -269,7 +270,7 @@ fun TasksScreen(navController: NavHostController) {
                         }
                         notes.groupBy { it.subject.ifBlank { "General" } }.forEach { (subject, subjectNotes) ->
                             item {
-                                SectionCard(subject, "${subjectNotes.size} note${if (subjectNotes.size == 1) "" else "s"}") {
+                                SectionCard(subject, subtitle = "${subjectNotes.size} note${if (subjectNotes.size == 1) "" else "s"}") {
                                     subjectNotes.forEach { note ->
                                         Row(
                                             Modifier.fillMaxWidth(),
@@ -352,7 +353,7 @@ private fun TaskDialog(
     var subject by remember { mutableStateOf(initial?.subject ?: "") }
     var dueDate by remember { mutableStateOf(initial?.dueDate ?: StudentViewModel.today()) }
     var time by remember { mutableStateOf(initial?.time ?: "") }
-    var priority by remember { mutableStateOf(initial?.priority ?: 1) }
+    var priority by remember { mutableIntStateOf(initial?.priority ?: 1) }
     var notes by remember { mutableStateOf(initial?.notes ?: "") }
     var error by remember { mutableStateOf("") }
     var conflicts by remember { mutableStateOf(emptyList<String>()) }

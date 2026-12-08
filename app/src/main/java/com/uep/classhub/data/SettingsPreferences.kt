@@ -1,6 +1,7 @@
 package com.uep.classhub.data
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -20,17 +21,17 @@ class SettingsPreferences(context: Context) {
     val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled
 
     fun setThemeMode(mode: Int) {
-        prefs.edit().putInt(KEY_THEME, mode).apply()
+        prefs.edit { putInt(KEY_THEME, mode) }
         _themeMode.value = mode
     }
 
     fun setCustomSoundPath(path: String) {
-        prefs.edit().putString(KEY_SOUND, path).apply()
+        prefs.edit { putString(KEY_SOUND, path) }
         _customSoundPath.value = path
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_NOTIFICATIONS, enabled).apply()
+        prefs.edit { putBoolean(KEY_NOTIFICATIONS, enabled) }
         _notificationsEnabled.value = enabled
     }
 

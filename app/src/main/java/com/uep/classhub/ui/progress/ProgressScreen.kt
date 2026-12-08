@@ -72,7 +72,7 @@ fun ProgressScreen(navController: NavHostController) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                SectionCard("Academic Progress Analytics", "Your week at a glance") {
+                SectionCard("Academic Progress Analytics", subtitle = "Your week at a glance") {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         StatTile("${stats.percentage}%", "Attendance", Modifier.weight(1f))
                         StatTile("${vm.completedTasks()}", "Assignments done", Modifier.weight(1f))
@@ -99,7 +99,7 @@ fun ProgressScreen(navController: NavHostController) {
             item {
                 SectionCard(
                     "Attendance Tracker",
-                    "Present ${stats.present} · Late ${stats.late} · Absent ${stats.absent} this week"
+                    subtitle = "Present ${stats.present} · Late ${stats.late} · Absent ${stats.absent} this week"
                 ) {
                     OutlinedButton(onClick = { showAttendanceDialog = true }) {
                         Text("Add attendance record")
@@ -140,7 +140,7 @@ fun ProgressScreen(navController: NavHostController) {
             item {
                 SectionCard(
                     "Grade Tracker",
-                    average?.let { "Your average is $it%" } ?: "Add assessments to calculate your average"
+                    subtitle = average?.let { "Your average is $it%" } ?: "Add assessments to calculate your average"
                 ) {
                     OutlinedButton(onClick = { showGradeDialog = true }) {
                         Text("Add grade")
@@ -179,7 +179,7 @@ fun ProgressScreen(navController: NavHostController) {
             }
 
             item {
-                SectionCard("Study Timer", "Pomodoro sessions are saved automatically") {
+                SectionCard("Study Timer", subtitle = "Pomodoro sessions are saved automatically") {
                     Text(
                         "You logged ${vm.studyHoursThisWeek()} hour(s) of focused study this week.",
                         style = MaterialTheme.typography.bodySmall,
@@ -192,7 +192,7 @@ fun ProgressScreen(navController: NavHostController) {
             }
 
             item {
-                SectionCard("Study Recommendations", "Based on your upcoming deadlines and free time") {
+                SectionCard("Study Recommendations", subtitle = "Based on your upcoming deadlines and free time") {
                     if (recommendations.isEmpty()) {
                         Text(
                             "Add tasks with due dates to get personalized study suggestions.",

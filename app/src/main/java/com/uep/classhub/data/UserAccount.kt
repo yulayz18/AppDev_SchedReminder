@@ -2,7 +2,8 @@ package com.uep.classhub.data
 
 data class UserAccount(
     val name: String,
-    val email: String
+    val email: String,
+    val photoPath: String? = null
 )
 
 data class AuthResult(

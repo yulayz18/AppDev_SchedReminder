@@ -1,46 +1,63 @@
 package com.uep.classhub.ui.profile
 
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.uep.classhub.AppContainer
+import com.uep.classhub.data.PhotoStore
 import com.uep.classhub.data.SettingsPreferences
 import com.uep.classhub.navigation.ClassHubBottomBar
 import com.uep.classhub.navigation.Screen
-import com.uep.classhub.ui.common.ScreenTopAppBar
 import com.uep.classhub.ui.common.NotificationSwitch
+import com.uep.classhub.ui.common.ScreenTopAppBar
 import com.uep.classhub.viewmodel.AuthViewModel
 import com.uep.classhub.viewmodel.ClassViewModel
 import com.uep.classhub.viewmodel.DataViewModel
@@ -57,6 +74,18 @@ fun ProfileScreen(navController: NavHostController) {
     val dataStatus by dataVm.status.collectAsState()
     val classVm: ClassViewModel = viewModel(factory = ClassViewModel.Factory)
     val classes by classVm.allClasses.collectAsState()
+
+    var showRemoveConfirm by remember { mutableStateOf(false) }
+
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            PhotoStore.save(ctx, uri)?.let { path ->
+                val previous = user?.photoPath
+                authVm.setProfilePhoto(path)
+                if (!previous.isNullOrBlank() && previous != path) PhotoStore.delete(previous)
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -84,15 +113,33 @@ fun ProfileScreen(navController: NavHostController) {
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val avatarBitmap = remember(user?.photoPath) {
+                        user?.photoPath?.takeIf { it.isNotBlank() }?.let { path ->
+                            runCatching { BitmapFactory.decodeFile(path) }.getOrNull()?.asImageBitmap()
+                        }
+                    }
                     Box(
-                        Modifier.size(88.dp).background(Color.White.copy(alpha = 0.18f), CircleShape),
+                        Modifier
+                            .size(88.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.18f), CircleShape)
+                            .clickable { pickImage.launch("image/*") },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            (user?.name?.firstOrNull() ?: 'G').uppercase(),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = Color.White
-                        )
+                        if (avatarBitmap != null) {
+                            Image(
+                                bitmap = avatarBitmap,
+                                contentDescription = "Profile picture",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Text(
+                                (user?.name?.firstOrNull() ?: 'G').uppercase(),
+                                style = MaterialTheme.typography.displaySmall,
+                                color = Color.White
+                            )
+                        }
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(user?.name ?: "Guest", style = MaterialTheme.typography.headlineSmall, color = Color.White)
@@ -101,6 +148,33 @@ fun ProfileScreen(navController: NavHostController) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.85f)
                     )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = { pickImage.launch("image/*") },
+                            colors = ButtonDefaults.textButtonColors(contentColor = Color.White)
+                        ) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (user?.photoPath.isNullOrBlank()) "Add photo" else "Change photo")
+                        }
+                        if (!user?.photoPath.isNullOrBlank()) {
+                            TextButton(
+                                onClick = { showRemoveConfirm = true },
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = Color.White.copy(alpha = 0.85f)
+                                )
+                            ) {
+                                Text("Remove")
+                            }
+                        }
+                    }
                 }
             }
 
@@ -198,5 +272,33 @@ fun ProfileScreen(navController: NavHostController) {
                 Text("Log out")
             }
         }
+    }
+
+    if (showRemoveConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRemoveConfirm = false },
+            title = { Text("Remove profile picture?") },
+            text = {
+                Text(
+                    "Your profile picture will be deleted from this device and the initial letter will show instead."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        PhotoStore.delete(user?.photoPath)
+                        authVm.setProfilePhoto(null)
+                        showRemoveConfirm = false
+                    }
+                ) {
+                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemoveConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
