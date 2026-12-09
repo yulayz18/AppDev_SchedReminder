@@ -1,3 +1,7 @@
 <resources>
-    <style name="Theme.ClassHub" parent="android:style/Theme.Material.Light.NoActionBar" />
+    <!-- Platform theme only paints the window behind Compose (splash + system
+         dialogs). Colours match ClassHubTheme so there is no white flash. -->
+    <style name="Theme.ClassHub" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F7F6FC</item>
+    </style>
 </resources>

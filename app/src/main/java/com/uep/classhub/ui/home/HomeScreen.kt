@@ -47,6 +47,7 @@ import androidx.navigation.NavHostController
 import com.uep.classhub.data.ClassEntity
 import com.uep.classhub.navigation.ClassHubBottomBar
 import com.uep.classhub.navigation.Screen
+import com.uep.classhub.navigation.navigateToTab
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import com.uep.classhub.ui.common.ProfessorAvatar
@@ -184,7 +185,7 @@ fun HomeScreen(navController: NavHostController) {
                         TextButton(onClick = { navController.navigate(Screen.Calendar.route) }) {
                             Text("Calendar")
                         }
-                        TextButton(onClick = { navController.navigate(Screen.Tasks.route) }) {
+                        TextButton(onClick = { navigateToTab(navController, Screen.Tasks.route) }) {
                             Text("Tasks")
                         }
                         TextButton(onClick = { navController.navigate(Screen.Timer.route) }) {
@@ -286,7 +287,7 @@ fun HomeScreen(navController: NavHostController) {
                                 Text(countdownLabel(task.dueDate), style = MaterialTheme.typography.labelLarge)
                             }
                         }
-                        TextButton(onClick = { navController.navigate(Screen.Tasks.route) }) {
+                        TextButton(onClick = { navigateToTab(navController, Screen.Tasks.route) }) {
                             Text("Open tasks")
                         }
                     }

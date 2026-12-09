@@ -3,6 +3,7 @@ package com.uep.classhub
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -18,6 +19,10 @@ import com.uep.classhub.ui.theme.ClassHubTheme
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Draw edge-to-edge on every Android version so the system bars always
+        // report their real insets. Scaffold/NavigationBar then keep the bottom
+        // tabs above the gesture or 3-button area on every phone.
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         setContent {
@@ -30,8 +35,9 @@ class MainActivity : ComponentActivity() {
             }
 
             DisposableEffect(darkTheme) {
-                WindowCompat.getInsetsController(window, window.decorView)
-                    .isAppearanceLightStatusBars = !darkTheme
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !darkTheme
+                controller.isAppearanceLightNavigationBars = !darkTheme
                 onDispose { }
             }
 

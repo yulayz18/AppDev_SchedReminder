@@ -1,0 +1,7 @@
+<resources>
+    <!-- Dark counterpart so the launch window, system dialogs and the
+         navigation bar never flash white when dark mode is active. -->
+    <style name="Theme.ClassHub" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#11101A</item>
+    </style>
+</resources>
